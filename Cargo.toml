@@ -21,4 +21,4 @@ thiserror = "2"
 
 [dev-dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite", "minijinja"] }
-laracrust-meta-testing = { version = "0.1", path = "../MetaTesting" }
+laracrust-meta-testing = "0.1"
