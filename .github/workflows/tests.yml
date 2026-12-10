@@ -98,7 +98,7 @@ jobs:
 
       - name: Upload coverage to Codecov
         if: matrix.rust == 'stable' && matrix.features == 'all'
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           slug: Laracrust/Turnstile
