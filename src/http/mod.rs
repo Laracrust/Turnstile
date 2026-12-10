@@ -1,5 +1,6 @@
-//! Route middleware of the package.
+//! Route middleware and the interstitial page of the package.
 
+pub mod interstitial;
 pub mod middleware;
 
-pub use middleware::VerifyTurnstile;
+pub use middleware::{RequireInterstitial, VerifyTurnstile};

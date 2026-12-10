@@ -3,10 +3,13 @@
 use std::pin::Pin;
 
 use laravel::auth::Authenticatable;
-use laravel::http::{Middleware, Next, Request, Response};
+use laravel::http::{
+    IntoResponse, Json, Method, Middleware, Next, Redirect, Request, Response, StatusCode,
+};
 use laravel::validation::InvalidInput;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
+use crate::http::interstitial::{self, INTENDED};
 use crate::turnstile::Turnstile;
 
 /// Answers whether a request has an authenticated user of one type.
@@ -147,5 +150,90 @@ impl Middleware for VerifyTurnstile {
         let message = turnstile.config().locale.invalid_message();
 
         Err(InvalidInput::new().with(key, message).into())
+    }
+}
+
+/// Sends visitors that have not solved a challenge to the interstitial page, like PHP's
+/// `turnstile.interstitial` middleware.
+///
+/// A visitor passes when the session remembers a solved challenge, or when a user skipped with
+/// [`for_guests`](Self::for_guests) is authenticated. Other visitors have their URL stored as the
+/// intended one and are redirected to [`interstitial::show`], which needs the routes of
+/// [`interstitial::routes`]. JSON clients get `400` with a `redirect_url` instead.
+///
+/// ```ignore
+/// use laracrust_turnstile::RequireInterstitial;
+///
+/// route
+///     .middleware(RequireInterstitial::for_guests::<User>())
+///     .group(|route| {
+///         route.get("/downloads", downloads::index);
+///     });
+/// ```
+pub struct RequireInterstitial {
+    /// Check that skips the interstitial for an authenticated user.
+    skip_authenticated: Option<AuthenticatedCheck>,
+}
+
+impl RequireInterstitial {
+    /// Asks every visitor.
+    pub const fn new() -> Self {
+        Self {
+            skip_authenticated: None,
+        }
+    }
+
+    /// Skips the interstitial when a user of type `U` is authenticated.
+    ///
+    /// This replaces PHP's `auth` parameter; a package cannot name guards, so the user type
+    /// selects them.
+    pub const fn for_guests<U: Authenticatable>() -> Self {
+        Self {
+            skip_authenticated: Some(authenticated_as::<U>()),
+        }
+    }
+}
+
+impl Default for RequireInterstitial {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Middleware for RequireInterstitial {
+    /// Runs the next handler for remembered or authenticated visitors, and sends the rest to the
+    /// interstitial page.
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        let turnstile = laravel::resolve::<Turnstile>().await?;
+
+        if let Some(check) = self.skip_authenticated
+            && check(&request).await?
+        {
+            return Ok(next.run(request).await);
+        }
+
+        if interstitial::is_remembered(&request, turnstile.config())? {
+            return Ok(next.run(request).await);
+        }
+
+        let url = laravel::url::route(interstitial::show, ())?;
+
+        if request.expects_json() {
+            let body = json!({
+                "success": false,
+                "message": "Requires Turnstile Challenge.",
+                "redirect_url": url,
+            });
+
+            return Ok((StatusCode::BAD_REQUEST, Json(body)).into_response());
+        }
+
+        // shortcut: only `GET` URLs are stored, since the browser cannot return to a `POST`, upgrade
+        // when the framework can replay requests.
+        if request.method() == Method::GET {
+            request.session()?.put(INTENDED, request.full_url());
+        }
+
+        Ok(Redirect::to(url).into_response())
     }
 }

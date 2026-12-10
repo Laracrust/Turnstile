@@ -3,8 +3,8 @@
 #![allow(dead_code)]
 
 use laracrust_turnstile::{
-    Challenge, Turnstile, TurnstileConfig, TurnstileServiceProvider, ValidTurnstile,
-    VerifyTurnstile,
+    Challenge, RequireInterstitial, Turnstile, TurnstileConfig, TurnstileServiceProvider,
+    ValidTurnstile, VerifyTurnstile, http::interstitial,
 };
 use laravel::Application;
 use laravel::auth::{Authenticatable, RememberToken};
@@ -83,6 +83,16 @@ async fn maybe_challenge(request: Request) -> &'static str {
     }
 }
 
+/// Answers `downloads`, for the routes behind the interstitial.
+async fn downloads() -> &'static str {
+    "downloads"
+}
+
+/// Renders the fixture view that calls the template functions.
+async fn functions() -> laravel::view::View {
+    laravel::view::view("fixtures::functions", laravel::view::data! {})
+}
+
 /// Answers `reached`, for routes that need no challenge.
 async fn reached() -> &'static str {
     "reached"
@@ -101,11 +111,24 @@ pub fn configure() -> ApplicationBuilder {
         .with_providers(|providers| {
             providers.add(TurnstileServiceProvider);
         })
+        .with_views(|views, _| {
+            views.namespace("fixtures", "tests/fixtures/views");
+        })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })
         .with_routing(|routing, _| {
             routing.web(|route| {
+                interstitial::routes(route, "/turnstile/interstitial");
+                route.middleware(RequireInterstitial::new()).group(|route| {
+                    route.get("/downloads", downloads);
+                });
+                route
+                    .middleware(RequireInterstitial::for_guests::<User>())
+                    .group(|route| {
+                        route.get("/guests-downloads", downloads);
+                    });
+                route.get("/functions", functions);
                 route.post("/verify", verify);
                 route.post("/unverified", protected);
                 route.post("/comment", comment);
@@ -212,6 +235,11 @@ pub fn create_spanish_emulated() -> Application {
         config.emulator = true;
         config.locale = laracrust_turnstile::Locale::Es;
     })
+}
+
+/// Builds an application that remembers the interstitial challenge for ten minutes.
+pub fn create_remembering_for_minutes() -> Application {
+    configure_with(|config| config.interstitial_minutes = Some(10))
 }
 
 /// Builds an application after changing the Turnstile configuration.

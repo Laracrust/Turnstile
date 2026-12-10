@@ -29,14 +29,16 @@ pub mod locale;
 pub mod provider;
 pub mod rule;
 pub mod turnstile;
+pub mod view;
 
 pub use challenge::Challenge;
 pub use config::TurnstileConfig;
 pub use environment::Environment;
 pub use error::TurnstileError;
-pub use http::VerifyTurnstile;
+pub use http::{RequireInterstitial, VerifyTurnstile};
 pub use keys::{SecretKey, SiteKey};
 pub use locale::Locale;
 pub use provider::TurnstileServiceProvider;
 pub use rule::ValidTurnstile;
 pub use turnstile::Turnstile;
+pub use view::{Script, Widget};
