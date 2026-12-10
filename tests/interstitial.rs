@@ -40,6 +40,14 @@ async fn a_first_time_visitor_is_sent_to_the_page_and_back(app: Application) {
         .assert_see("downloads");
 }
 
+#[laravel::test(app = common::create_disabled)]
+async fn a_first_time_visitor_passes_when_turnstile_is_disabled(app: Application) {
+    app.get("/downloads")
+        .await
+        .assert_ok()
+        .assert_see("downloads");
+}
+
 #[laravel::test(app = common::create)]
 async fn json_requests_get_a_bad_request_with_the_page_url(app: Application) {
     app.get("/downloads")

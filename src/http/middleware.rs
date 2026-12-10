@@ -156,8 +156,8 @@ impl Middleware for VerifyTurnstile {
 /// Sends visitors that have not solved a challenge to the interstitial page, like PHP's
 /// `turnstile.interstitial` middleware.
 ///
-/// A visitor passes when the session remembers a solved challenge, or when a user skipped with
-/// [`for_guests`](Self::for_guests) is authenticated. Other visitors have their URL stored as the
+/// A visitor passes when Turnstile is disabled, when the session remembers a solved challenge, or
+/// when a user skipped with [`for_guests`](Self::for_guests) is authenticated. Other visitors have their URL stored as the
 /// intended one and are redirected to [`interstitial::show`], which needs the routes of
 /// [`interstitial::routes`]. JSON clients get `400` with a `redirect_url` instead.
 ///
@@ -201,10 +201,14 @@ impl Default for RequireInterstitial {
 }
 
 impl Middleware for RequireInterstitial {
-    /// Runs the next handler for remembered or authenticated visitors, and sends the rest to the
-    /// interstitial page.
+    /// Runs the next handler when Turnstile is disabled or the visitor is remembered or
+    /// authenticated, and sends the rest to the interstitial page.
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let turnstile = laravel::resolve::<Turnstile>().await?;
+
+        if turnstile.is_disabled() {
+            return Ok(next.run(request).await);
+        }
 
         if let Some(check) = self.skip_authenticated
             && check(&request).await?
