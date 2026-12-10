@@ -1,8 +1,13 @@
 //! The answer of Cloudflare to a Turnstile token.
 
+use laravel::axum::extract::FromRequestParts;
+use laravel::axum::http::request::Parts;
+use laravel::http::Request;
 use laravel::str::Str;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+
+use crate::error::TurnstileError;
 
 /// Errors that say the request, not Cloudflare, is at fault: a bad request or a spent token.
 ///
@@ -128,6 +133,12 @@ impl Challenge {
         self.has_error(&["internal-error"])
     }
 
+    /// Returns the challenge that [`VerifyTurnstile`](crate::VerifyTurnstile) verified for this
+    /// request, or `None` when no middleware did, or the request had no token.
+    pub fn of(request: &Request) -> Option<&Self> {
+        request.extension::<Self>()
+    }
+
     /// Returns a metadata value by its key in `dot.notation`, such as `"ephemeral_id"`.
     ///
     /// A key that exists as it is wins over the nested path. Numbers walk into lists.
@@ -141,6 +152,20 @@ impl Challenge {
                 Value::Array(items) => items.get(segment.parse::<usize>().ok()?),
                 other => other.get(segment),
             })
+    }
+}
+
+/// Extracts the verified challenge in a handler, failing with
+/// [`TurnstileError::MissingChallenge`] when the request has none.
+impl<S: Send + Sync> FromRequestParts<S> for Challenge {
+    type Rejection = laravel::Error;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        parts
+            .extensions
+            .get::<Self>()
+            .cloned()
+            .ok_or_else(|| TurnstileError::MissingChallenge.into())
     }
 }
 
