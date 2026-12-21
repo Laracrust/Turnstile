@@ -14,11 +14,11 @@ default = []
 minijinja = ["laravel-rust/minijinja"]
 
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false }
+laravel-rust = { version = "0.4", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 
 [dev-dependencies]
-laravel-rust = { version = "0.3", default-features = false, features = ["database-sqlite", "minijinja"] }
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite", "minijinja"] }
 laracrust-meta-testing = "0.1"
