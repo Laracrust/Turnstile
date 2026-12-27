@@ -27,7 +27,7 @@ pub struct TurnstileConfig {
     pub env: Option<String>,
     /// Replaces the Cloudflare script and verification with the local
     /// [emulator](crate::emulator), for staging and CI. The application does not boot with it in
-    /// production.
+    /// production, and it does nothing while Turnstile is disabled.
     #[env("TURNSTILE_EMULATOR", default = false)]
     pub emulator: bool,
     /// How the emulator resolves challenges when the page does not choose an outcome.

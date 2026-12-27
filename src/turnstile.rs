@@ -26,7 +26,7 @@ const SITEVERIFY_URL: &str = "https://challenges.cloudflare.com/turnstile/v0/sit
 ///
 /// Which environment is active decides what [`challenge`](Self::challenge) does:
 /// production and sandbox call Cloudflare, while testing and disabled return a faked challenge.
-/// With the [emulator] on, tokens are verified locally instead.
+/// With the [emulator] on, tokens are verified locally instead, unless Turnstile is disabled.
 pub struct Turnstile {
     config: TurnstileConfig,
     application_environment: String,
@@ -66,8 +66,8 @@ impl Turnstile {
     /// `ip` and `idempotency_key` are sent only when given, and an empty token or secret is left
     /// out of the request like PHP does. The testing and disabled environments, and a challenge
     /// set with [`fake`](Self::fake), skip the call and return the faked challenge. The emulator
-    /// verifies the token in every environment but production, unless a challenge was set with
-    /// `fake`.
+    /// verifies the token in every environment but production and disabled, unless a challenge was
+    /// set with `fake`.
     ///
     /// # Errors
     ///
@@ -141,9 +141,14 @@ impl Turnstile {
         !self.is_enabled()
     }
 
-    /// Returns whether the emulator replaces Cloudflare, which is never the case in production.
+    /// Returns whether the emulator replaces Cloudflare, which is never the case in production or
+    /// while Turnstile is disabled.
     pub fn is_emulator_enabled(&self) -> bool {
-        self.config.emulator && self.environment() != Environment::Production
+        self.config.emulator
+            && !matches!(
+                self.environment(),
+                Environment::Production | Environment::Disabled
+            )
     }
 
     /// Returns the request field that holds the token.
@@ -203,7 +208,7 @@ impl Turnstile {
     }
 
     /// Returns whether the verification is faked, which is the case for a challenge set with
-    /// [`fake`](Self::fake) and, without the emulator, for the testing and disabled environments.
+    /// [`fake`](Self::fake), for the disabled environment and, without the emulator, for testing.
     fn should_fake(&self) -> bool {
         lock(&self.faked_challenge).is_some()
             || (!self.is_emulator_enabled()

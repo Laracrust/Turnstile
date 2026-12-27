@@ -140,6 +140,19 @@ async fn the_emulator_beats_the_fakes_of_the_testing_environment(_app: Applicati
     assert_eq!(challenge.errors, ["invalid-input-response"]);
 }
 
+#[laravel::test(app = common::create_disabled_emulated)]
+async fn disabling_turnstile_beats_the_emulator(app: Application) {
+    assert!(verify("not-a-token").await.unwrap().is_successful());
+
+    app.get("/turnstile-emulator/api.js")
+        .await
+        .assert_not_found();
+    app.post("/turnstile-emulator/token")
+        .json(json!({}))
+        .await
+        .assert_not_found();
+}
+
 #[laravel::test]
 async fn the_application_refuses_to_boot_with_the_emulator_in_production() {
     let error = common::configure()
