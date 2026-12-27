@@ -308,7 +308,7 @@ Test your own service provider with [`laracrust-meta-testing`](https://github.co
 
 ## Localization
 
-The package has no translation files. The messages (`interstitial.title`, `interstitial.description` and `validation.invalid`) ship in English and Spanish, and `TurnstileConfig::locale` selects the language. `Locale` also exposes them as `interstitial_title()`, `interstitial_description()` and `invalid_message()`.
+The package does not use Laravel's translations yet. It ships its own messages (`interstitial.title`, `interstitial.description` and `validation.invalid`) in English and Spanish, and `TurnstileConfig::locale` selects the language. `Locale` also exposes them as `interstitial_title()`, `interstitial_description()` and `invalid_message()`.
 
 ## Differences from the PHP package
 
@@ -334,7 +334,7 @@ The package has no translation files. The messages (`interstitial.title`, `inter
 | `InterstitialController::register()` | `interstitial::routes(&mut Router, path)` | Routes are registered by the application |
 | Livewire trait and Filament form field, with their views and `notification.*` messages | Omitted | No Rust port of Livewire or Filament |
 | Browser test pages and the Vitest suite of the mock | Omitted; the mock script ships in `resources/js/turnstile-mock.js` | A Rust crate has no Node toolchain |
-| Translation files and their publishing | Built-in English and Spanish table selected by `TurnstileConfig::locale` | No translation module |
+| Translation files and their publishing | Built-in English and Spanish table selected by `TurnstileConfig::locale` | Laravel's translations are not used yet |
 | `vendor:publish` of views and config | Override views in `resources/views/vendor/turnstile/`; configure in `with_config` | No publishing |
 | Per-call Guzzle options and HTTP/3 selection | `timeout_seconds` setting | The framework HTTP client is reqwest |
 

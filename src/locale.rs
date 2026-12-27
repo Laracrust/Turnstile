@@ -2,9 +2,9 @@
 
 /// Language of the messages the package renders, such as the interstitial title.
 ///
-/// The framework has no translation module, so the package ships the messages of the PHP
-/// package's `lang/en` and `lang/es` files as a fixed table. Applications select the language
-/// with `TurnstileConfig::locale`.
+/// The framework has translations, but this package does not use them yet: it ships the messages
+/// of the PHP package's `lang/en` and `lang/es` files as a fixed table. Applications select the
+/// language with `TurnstileConfig::locale`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Locale {
     /// English messages.
