@@ -24,7 +24,7 @@ routing.web(|route| {
 - A visitor that solved the challenge continues. Others are redirected to the page, which verifies the token, remembers it in the session and returns them to the intended URL (stored for `GET` only).
 - JSON clients get `400` with `redirect_url`. A failed verification redirects back with a field error, or answers `422` to JSON clients.
 - `TurnstileConfig::interstitial_minutes` is `None` to remember forever, or the minutes to remember. `interstitial_session_key` names the session key.
-- `RequireInterstitial` does not skip when Turnstile is disabled.
+- `RequireInterstitial` lets every request through while Turnstile is disabled.
 
 ## Customize the page
 

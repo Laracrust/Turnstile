@@ -22,6 +22,7 @@ Or in `with_config`, through `config.section_mut::<TurnstileConfig>()`: `emulato
 - With a `production` Turnstile environment the application fails to boot with `TurnstileError::EmulatorInProduction`. A staging application with `APP_ENV=production` sets `TURNSTILE_ENV=staging`, and only if it is truly not production.
 - It needs `APP_KEY` (tokens are encrypted) and a working cache (single use), shared when there are several processes. The `memory` store only reaches one process. Tokens last 5 minutes.
 - The provider registers `/turnstile-emulator/api.js` and `/turnstile-emulator/token` only when the emulator is on.
+- `TURNSTILE_ENV=false` turns the emulator off too: no widget, no routes, and every challenge passes.
 
 ## Outcomes
 

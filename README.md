@@ -403,7 +403,7 @@ let token = emulator::issue(EmulatorOutcome::Pass, "login", "", "localhost")?;
 >
 > Single use is enforced with your application's default cache store. When several processes serve your application, use a store they share.
 
-`Turnstile::fake()` takes precedence over the emulator, so your existing tests keep working. The emulator takes precedence over the automatic fakes of the `testing` and disabled environments.
+`Turnstile::fake()` takes precedence over the emulator, so your existing tests keep working. The emulator takes precedence over the automatic fake of the `testing` environment. While Turnstile is disabled the emulator is off: its routes are not registered, and every challenge passes.
 
 ## Localization
 
@@ -427,7 +427,6 @@ The package does not use Laravel's translations yet. It ships its own messages (
 | `ForceInteraction` site key missing in one `match` arm | Accepted as a site key name everywhere | PHP forgets it in one place |
 | `<x-turnstile::script />` and `<x-turnstile::widget />` Blade components | `Script::render(&Turnstile)` and `Widget::render(&Turnstile)`, and template functions | No Blade; renders take the service. `Script::meta(name)` always takes a name |
 | Template functions share the container service | `turnstile_script()` and `turnstile_widget()` build a fresh `Turnstile` from the configuration | Template functions are synchronous and cannot resolve services |
-| Interstitial middleware redirects even when Turnstile is disabled | Lets the request through | `false` disables Turnstile completely, and the page renders no widget, so the visitor could never pass |
 | Intended URL stored for every method | Stored for `GET` only | The browser cannot return to a `POST` |
 | Failed interstitial verification | Redirect with flashed errors; JSON clients get `422` | Framework validation error handling |
 | `InterstitialController::register()` | `interstitial::routes(&mut Router, path)` | Routes are registered by the application |

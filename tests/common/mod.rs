@@ -251,6 +251,14 @@ pub fn create_spanish_emulated() -> Application {
     })
 }
 
+/// Builds an application with the emulator on and Turnstile disabled.
+pub fn create_disabled_emulated() -> Application {
+    configure_with(|config| {
+        config.env = Some("false".to_owned());
+        config.emulator = true;
+    })
+}
+
 /// Builds an application that remembers the interstitial challenge for ten minutes.
 pub fn create_remembering_for_minutes() -> Application {
     configure_with(|config| config.interstitial_minutes = Some(10))
