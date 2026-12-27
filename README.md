@@ -26,7 +26,7 @@ Your support allows me to keep this package free, up-to-date and maintainable. A
 ## Requirements
 
 * Rust 1.99 or later (edition 2024)
-* Laravel Rust 0.3 (`laravel-rust`)
+* Laravel Rust 0.7 (`laravel-rust`)
 
 ## Installation
 
@@ -308,7 +308,7 @@ Test your own service provider with [`laracrust-meta-testing`](https://github.co
 
 ## Localization
 
-The package has no translation files. The messages (`interstitial.title`, `interstitial.description` and `validation.invalid`) ship in English and Spanish, and `TurnstileConfig::locale` selects the language. `Locale` also exposes them as `interstitial_title()`, `interstitial_description()` and `invalid_message()`.
+The package does not use Laravel's translations yet. It ships its own messages (`interstitial.title`, `interstitial.description` and `validation.invalid`) in English and Spanish, and `TurnstileConfig::locale` selects the language. `Locale` also exposes them as `interstitial_title()`, `interstitial_description()` and `invalid_message()`.
 
 ## Differences from the PHP package
 
@@ -319,7 +319,7 @@ The package has no translation files. The messages (`interstitial.title`, `inter
 | `onPrecognitive()` and the `global` interstitial option | Omitted | README-only in PHP, never existed in code |
 | Middleware aliases and the string form `turnstile:<input>,<guards>,..` | `VerifyTurnstile` and `RequireInterstitial` builders | No middleware alias strings exist in the framework |
 | Several guards per check (`auth=a,b`) | `for_guests::<U>()` skips one authenticated user type | A package cannot name guards |
-| `turnstile` rule with `accept-failed`, `auth` and client IP | `ValidTurnstile::new().accept_failed()`, without `for_guests` and without client IP | `Field::request` is private in laravel-rust 0.3.0, so the rule cannot reach the request. Use the middleware for IP and guests |
+| `turnstile` rule with `accept-failed`, `auth` and client IP | `ValidTurnstile::new().accept_failed()`, without `for_guests` and without client IP | `Field::request` is private in laravel-rust 0.7.0, so the rule cannot reach the request. Use the middleware for IP and guests |
 | `TurnstileRequest` form request | The `Challenge` extractor and `Challenge::of(&request)` | No form request classes |
 | Verified challenge kept in the container until termination | Kept in the request extensions | No request-scoped container |
 | `Turnstile::fake()` returns the challenge once, then `timeout-or-duplicate` | `fake(challenge)` returns the same challenge every time | Simpler; fake a challenge with the `timeout-or-duplicate` error to test a spent token |
@@ -334,7 +334,7 @@ The package has no translation files. The messages (`interstitial.title`, `inter
 | `InterstitialController::register()` | `interstitial::routes(&mut Router, path)` | Routes are registered by the application |
 | Livewire trait and Filament form field, with their views and `notification.*` messages | Omitted | No Rust port of Livewire or Filament |
 | Browser test pages and the Vitest suite of the mock | Omitted; the mock script ships in `resources/js/turnstile-mock.js` | A Rust crate has no Node toolchain |
-| Translation files and their publishing | Built-in English and Spanish table selected by `TurnstileConfig::locale` | No translation module |
+| Translation files and their publishing | Built-in English and Spanish table selected by `TurnstileConfig::locale` | Laravel's translations are not used yet |
 | `vendor:publish` of views and config | Override views in `resources/views/vendor/turnstile/`; configure in `with_config` | No publishing |
 | Per-call Guzzle options and HTTP/3 selection | `timeout_seconds` setting | The framework HTTP client is reqwest |
 
