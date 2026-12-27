@@ -229,7 +229,21 @@ pub fn create_disabled() -> Application {
     configure_with(|config| config.env = Some("false".to_owned()))
 }
 
-/// Builds an application with the emulator on and a Spanish locale.
+/// Returns a staging application builder with the emulator on, blocking by default.
+pub fn configure_emulated() -> ApplicationBuilder {
+    configure().with_envs([
+        ("TURNSTILE_ENV", "staging"),
+        ("TURNSTILE_EMULATOR", "true"),
+        ("TURNSTILE_EMULATOR_OUTCOME", "block"),
+    ])
+}
+
+/// Builds a staging application with the emulator on, blocking by default.
+pub fn create_emulated() -> Application {
+    configure_emulated().create()
+}
+
+/// Builds a testing application with the emulator on and a Spanish locale.
 pub fn create_spanish_emulated() -> Application {
     configure_with(|config| {
         config.emulator = true;

@@ -38,14 +38,30 @@ async fn the_script_options_change_the_tag(_app: Application) {
     );
 }
 
-#[laravel::test(app = common::create_spanish_emulated)]
-async fn the_emulator_inlines_the_mock_script(_app: Application) {
+#[laravel::test(app = common::create_emulated)]
+async fn the_emulator_script_loads_from_the_application_without_preconnect(_app: Application) {
     let turnstile = laravel::resolve::<Turnstile>().await.unwrap();
-    let html = Script::new().render(&turnstile);
+    let html = Script::new()
+        .explicit()
+        .onload("start")
+        .preconnect()
+        .meta("turnstile-sitekey")
+        .render(&turnstile);
 
-    assert!(html.as_str().starts_with("<script>"));
-    assert!(html.as_str().len() > 1000);
-    assert!(!html.as_str().contains("api.js\""));
+    assert_eq!(
+        html.as_str(),
+        "<script src=\"http://localhost/turnstile-emulator/api.js?render=explicit&onload=start\" defer async></script>\n\
+         <meta name=\"turnstile-sitekey\" content=\"1x00000000000000000000AA\" />"
+    );
+}
+
+#[cfg(feature = "minijinja")]
+#[laravel::test(app = common::create_emulated)]
+async fn the_template_function_loads_the_emulator_script(app: Application) {
+    app.get("/functions")
+        .await
+        .assert_ok()
+        .assert_see_html("src=\"http://localhost/turnstile-emulator/api.js\"");
 }
 
 #[laravel::test(app = common::create_disabled)]

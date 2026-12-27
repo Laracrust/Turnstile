@@ -2,6 +2,7 @@
 
 use laravel::config::Section;
 
+use crate::emulator::EmulatorOutcome;
 use crate::locale::Locale;
 
 /// Settings of Cloudflare Turnstile.
@@ -24,9 +25,14 @@ pub struct TurnstileConfig {
     /// `None` mirrors the application environment. See [`Environment`](crate::Environment).
     #[env("TURNSTILE_ENV")]
     pub env: Option<String>,
-    /// Renders the mock script instead of the Cloudflare script, for browser tests.
+    /// Replaces the Cloudflare script and verification with the local
+    /// [emulator](crate::emulator), for staging and CI. The application does not boot with it in
+    /// production.
     #[env("TURNSTILE_EMULATOR", default = false)]
     pub emulator: bool,
+    /// How the emulator resolves challenges when the page does not choose an outcome.
+    #[env("TURNSTILE_EMULATOR_OUTCOME", default = EmulatorOutcome::Pass)]
+    pub emulator_outcome: EmulatorOutcome,
     /// Site key of the widget. Outside production it may also name a test key, such as
     /// `InvisiblePassing`; empty uses the testing site key.
     #[env("TURNSTILE_SITE_KEY", default = "")]
@@ -66,6 +72,7 @@ mod tests {
 
         assert_eq!(config.env, None);
         assert!(!config.emulator);
+        assert_eq!(config.emulator_outcome, EmulatorOutcome::Pass);
         assert_eq!(config.key, "cf-turnstile-response");
         assert_eq!(config.timeout_seconds, 30);
         assert_eq!(config.locale, Locale::En);
@@ -79,6 +86,7 @@ mod tests {
         let env = Env::from_iter([
             ("TURNSTILE_ENV", "false"),
             ("TURNSTILE_EMULATOR", "true"),
+            ("TURNSTILE_EMULATOR_OUTCOME", "block"),
             ("TURNSTILE_SITE_KEY", "site"),
             ("TURNSTILE_SECRET_KEY", "secret"),
         ]);
@@ -87,6 +95,7 @@ mod tests {
 
         assert_eq!(config.env.as_deref(), Some("false"));
         assert!(config.emulator);
+        assert_eq!(config.emulator_outcome, EmulatorOutcome::Block);
         assert_eq!(config.site_key, "site");
         assert_eq!(config.secret_key, "secret");
     }

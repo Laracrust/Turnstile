@@ -15,6 +15,14 @@ pub enum TurnstileError {
     #[error("The Cloudflare Turnstile request failed: {0}")]
     RequestFailed(#[from] laravel::http::client::Error),
 
+    /// The emulator could not verify the token, because `APP_KEY` or the cache does not work.
+    #[error("The Turnstile Emulator failed: {0}")]
+    EmulatorFailed(laravel::Error),
+
+    /// The emulator is on while the Turnstile environment is production.
+    #[error("The Turnstile Emulator cannot be enabled in production.")]
+    EmulatorInProduction,
+
     /// The request has no verified challenge, because no middleware verified one.
     #[error("No Cloudflare Turnstile challenge was verified for this request.")]
     MissingChallenge,

@@ -21,6 +21,7 @@
 
 pub mod challenge;
 pub mod config;
+pub mod emulator;
 pub mod environment;
 pub mod error;
 pub mod http;
@@ -33,6 +34,7 @@ pub mod view;
 
 pub use challenge::Challenge;
 pub use config::TurnstileConfig;
+pub use emulator::EmulatorOutcome;
 pub use environment::Environment;
 pub use error::TurnstileError;
 pub use http::{RequireInterstitial, VerifyTurnstile};

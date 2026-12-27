@@ -2,14 +2,12 @@
 
 use laravel::view::Html;
 
+use crate::http::emulator::SCRIPT_PATH;
 use crate::keys::SiteKey;
 use crate::turnstile::Turnstile;
 
 /// Location of the Cloudflare Turnstile script.
 const SOURCE: &str = "https://challenges.cloudflare.com/turnstile/v0/api.js";
-
-/// Mock of the Cloudflare script that the emulator serves in its place.
-const MOCK: &str = include_str!("../resources/js/turnstile-mock.js");
 
 impl From<SiteKey> for String {
     /// Gives the case name of the key, which [`Widget::site_key`] resolves back to the test key.
@@ -110,16 +108,23 @@ impl Script {
 
     /// Renders the tags.
     ///
-    /// Returns nothing when Turnstile is disabled, and the inlined mock script when the emulator
-    /// is on.
+    /// Returns nothing when Turnstile is disabled. When the emulator is on, the script loads from
+    /// the application and nothing preconnects to Cloudflare.
+    ///
+    /// # Panics
+    ///
+    /// Panics outside of the application when the emulator is on, since it needs its URL.
     pub fn render(&self, turnstile: &Turnstile) -> Html {
         if turnstile.is_disabled() {
             return Html::raw("");
         }
 
-        if turnstile.is_emulator_enabled() {
-            return Html::raw(format!("<script>{MOCK}</script>"));
-        }
+        let is_emulated = turnstile.is_emulator_enabled();
+        let source = if is_emulated {
+            laravel::url::to(SCRIPT_PATH)
+        } else {
+            SOURCE.to_owned()
+        };
 
         let mut parameters = Vec::new();
 
@@ -137,7 +142,7 @@ impl Script {
             format!("?{}", parameters.join("&"))
         };
 
-        let mut tag = format!("<script src=\"{SOURCE}{query}\"");
+        let mut tag = format!("<script src=\"{}{query}\"", escape(&source));
 
         for (name, value) in &self.attributes {
             tag.push_str(&format!(" {}=\"{}\"", escape(name), escape(value)));
@@ -153,7 +158,7 @@ impl Script {
 
         tag.push_str("></script>");
 
-        if self.preconnect {
+        if self.preconnect && !is_emulated {
             tag.push_str("\n<link rel=\"preconnect\" href=\"https://challenges.cloudflare.com\">");
         }
 

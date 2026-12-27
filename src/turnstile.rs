@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 
 use crate::challenge::Challenge;
 use crate::config::TurnstileConfig;
+use crate::emulator;
 use crate::environment::Environment;
 use crate::error::TurnstileError;
 use crate::keys::{SecretKey, SiteKey};
@@ -25,6 +26,7 @@ const SITEVERIFY_URL: &str = "https://challenges.cloudflare.com/turnstile/v0/sit
 ///
 /// Which environment is active decides what [`challenge`](Self::challenge) does:
 /// production and sandbox call Cloudflare, while testing and disabled return a faked challenge.
+/// With the [emulator] on, tokens are verified locally instead.
 pub struct Turnstile {
     config: TurnstileConfig,
     application_environment: String,
@@ -63,14 +65,17 @@ impl Turnstile {
     ///
     /// `ip` and `idempotency_key` are sent only when given, and an empty token or secret is left
     /// out of the request like PHP does. The testing and disabled environments, and a challenge
-    /// set with [`fake`](Self::fake), skip the call and return the faked challenge.
+    /// set with [`fake`](Self::fake), skip the call and return the faked challenge. The emulator
+    /// verifies the token in every environment but production, unless a challenge was set with
+    /// `fake`.
     ///
     /// # Errors
     ///
     /// Returns [`TurnstileError::InvalidChallenge`] when the challenge has a server error
     /// (`internal-error`) or a backend error (`bad-request`, `timeout-or-duplicate`), which a
     /// failed token alone does not cause. Returns [`TurnstileError::RequestFailed`] when
-    /// Cloudflare is unreachable, answers a non-2xx status or answers an unreadable body.
+    /// Cloudflare is unreachable, answers a non-2xx status or answers an unreadable body. Returns
+    /// [`TurnstileError::EmulatorFailed`] when the emulator has no valid `APP_KEY` or cache.
     pub async fn challenge(
         &self,
         token: &str,
@@ -79,6 +84,10 @@ impl Turnstile {
     ) -> Result<Challenge, TurnstileError> {
         let challenge = if self.should_fake() {
             self.faked_challenge()
+        } else if self.is_emulator_enabled() {
+            emulator::verify(token)
+                .await
+                .map_err(TurnstileError::EmulatorFailed)?
         } else {
             self.siteverify(token, ip, idempotency_key).await?
         };
@@ -132,9 +141,9 @@ impl Turnstile {
         !self.is_enabled()
     }
 
-    /// Returns whether widgets load the mock script instead of the Cloudflare script.
-    pub const fn is_emulator_enabled(&self) -> bool {
-        self.config.emulator
+    /// Returns whether the emulator replaces Cloudflare, which is never the case in production.
+    pub fn is_emulator_enabled(&self) -> bool {
+        self.config.emulator && self.environment() != Environment::Production
     }
 
     /// Returns the request field that holds the token.
@@ -194,13 +203,14 @@ impl Turnstile {
     }
 
     /// Returns whether the verification is faked, which is the case for a challenge set with
-    /// [`fake`](Self::fake) and for the testing and disabled environments.
+    /// [`fake`](Self::fake) and, without the emulator, for the testing and disabled environments.
     fn should_fake(&self) -> bool {
         lock(&self.faked_challenge).is_some()
-            || matches!(
-                self.environment(),
-                Environment::Testing | Environment::Disabled
-            )
+            || (!self.is_emulator_enabled()
+                && matches!(
+                    self.environment(),
+                    Environment::Testing | Environment::Disabled
+                ))
     }
 
     /// Returns the faked challenge, or a successful one solved a second ago on the app's host.
