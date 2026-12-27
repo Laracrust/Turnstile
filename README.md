@@ -26,7 +26,7 @@ Your support allows me to keep this package free, up-to-date and maintainable. A
 ## Requirements
 
 * Rust 1.99 or later (edition 2024)
-* Laravel Rust 0.3 (`laravel-rust`)
+* Laravel Rust 0.7 (`laravel-rust`)
 
 ## Installation
 
@@ -319,7 +319,7 @@ The package has no translation files. The messages (`interstitial.title`, `inter
 | `onPrecognitive()` and the `global` interstitial option | Omitted | README-only in PHP, never existed in code |
 | Middleware aliases and the string form `turnstile:<input>,<guards>,..` | `VerifyTurnstile` and `RequireInterstitial` builders | No middleware alias strings exist in the framework |
 | Several guards per check (`auth=a,b`) | `for_guests::<U>()` skips one authenticated user type | A package cannot name guards |
-| `turnstile` rule with `accept-failed`, `auth` and client IP | `ValidTurnstile::new().accept_failed()`, without `for_guests` and without client IP | `Field::request` is private in laravel-rust 0.3.0, so the rule cannot reach the request. Use the middleware for IP and guests |
+| `turnstile` rule with `accept-failed`, `auth` and client IP | `ValidTurnstile::new().accept_failed()`, without `for_guests` and without client IP | `Field::request` is private in laravel-rust 0.7.0, so the rule cannot reach the request. Use the middleware for IP and guests |
 | `TurnstileRequest` form request | The `Challenge` extractor and `Challenge::of(&request)` | No form request classes |
 | Verified challenge kept in the container until termination | Kept in the request extensions | No request-scoped container |
 | `Turnstile::fake()` returns the challenge once, then `timeout-or-duplicate` | `fake(challenge)` returns the same challenge every time | Simpler; fake a challenge with the `timeout-or-duplicate` error to test a spent token |
