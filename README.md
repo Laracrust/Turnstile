@@ -77,7 +77,8 @@ Application::configure().with_config(|config, _| {
 | Field | Environment variable | Default | Purpose |
 |---|---|---|---|
 | `env` | `TURNSTILE_ENV` | none (the application environment) | Decides how Turnstile behaves, see [Environments](#environments) |
-| `emulator` | `TURNSTILE_EMULATOR` | `false` | Renders the mock script instead of the Cloudflare script |
+| `emulator` | `TURNSTILE_EMULATOR` | `false` | Replaces Cloudflare with the [Turnstile Emulator](#turnstile-emulator) |
+| `emulator_outcome` | `TURNSTILE_EMULATOR_OUTCOME` | `pass` | How the emulator resolves challenges by default |
 | `site_key` | `TURNSTILE_SITE_KEY` | empty | Site key of the widget |
 | `secret_key` | `TURNSTILE_SECRET_KEY` | empty | Secret key of the verification |
 | `key` | | `cf-turnstile-response` | Request field that holds the token |
@@ -141,6 +142,7 @@ A failed token is not an error: the `Challenge` has `success == false`. These ar
 |---|---|
 | `TurnstileError::InvalidChallenge(Box<Challenge>)` | Cloudflare answers a server error (`internal-error`) or a backend error (`bad-request`, `timeout-or-duplicate`, `timeout-or-duplicated`) |
 | `TurnstileError::RequestFailed(..)` | Cloudflare is unreachable, answers a non-2xx status or an unreadable body |
+| `TurnstileError::EmulatorFailed(..)` | The [emulator](#turnstile-emulator) has no valid `APP_KEY` or its cache does not work |
 | `TurnstileError::MissingChallenge` | A handler asks for the verified `Challenge` and no middleware verified one |
 
 ### The challenge
@@ -272,7 +274,7 @@ let widget = Widget::new()
 | `site_key(key)` | A `SiteKey` or a name such as `invisible-blocks`; any other value uses the site key of the service |
 | `attribute(name, value)` | Adds an attribute; `class` is appended to `cf-turnstile` and `data-sitekey` replaces the key |
 
-With `emulator` on, the script renders the bundled mock of the Cloudflare API inline, for browser tests.
+With the [emulator](#turnstile-emulator) on, the script loads from your application, and `preconnect()` adds nothing.
 
 ### Template functions
 
@@ -306,6 +308,103 @@ turnstile.fake(Challenge {
 
 Test your own service provider with [`laracrust-meta-testing`](https://github.com/Laracrust/MetaTesting). This package does so in `tests/provider.rs`.
 
+## Turnstile Emulator
+
+The Turnstile Emulator replaces Cloudflare's script with one served by your own application, and verifies the tokens locally. This lets your staging application run every Turnstile mode without contacting Cloudflare, and lets CI bots pass (or fail) challenges on demand.
+
+### Enabling
+
+Set the `TURNSTILE_EMULATOR` environment variable to `true`.
+
+```dotenv
+TURNSTILE_EMULATOR=true
+```
+
+Once enabled, the provider registers the `/turnstile-emulator/api.js` and `/turnstile-emulator/token` routes, and the [script](#script-and-widget) loads the emulator from your application instead of Cloudflare. The widget and the [interstitial](#interstitial) page use it too, so you don't need to change your views.
+
+```html
+<script src="https://example.com/turnstile-emulator/api.js" defer async></script>
+```
+
+The emulator draws its own widget labelled "Turnstile Emulator", and mirrors the `window.turnstile` API, including implicit and explicit rendering.
+
+> [!WARNING]
+>
+> The emulator lets anyone pass, so it can't run on the `production` [environment](#environments): your application fails to boot with `TurnstileError::EmulatorInProduction`. If your staging application uses `APP_ENV=production`, set `TURNSTILE_ENV=staging`.
+
+### Outcomes
+
+The emulator resolves a challenge in any of these outcomes. The default is `pass`.
+
+| Outcome | Widget | Verification |
+|---|---|---|
+| `pass` | Solves itself | Succeeds |
+| `interactive` | Shows a checkbox you must click, then solves | Succeeds |
+| `block` | Errors with code `600010`, and gets no token | Not applicable |
+| `fail` | Solves itself | Fails with `invalid-input-response` |
+| `spent` | Solves itself | `TurnstileError::InvalidChallenge` with `timeout-or-duplicate` |
+
+### Controlling the outcome
+
+The outcome is chosen from these sources, in order of precedence.
+
+First, the JavaScript API of the emulator, which controls a single widget. Widgets are selected by their id, element or selector, and default to the first one.
+
+```js
+turnstile.emulator.solve();
+turnstile.emulator.block(undefined, '600010');
+turnstile.emulator.expire();
+turnstile.emulator.state();   // 'idle', 'pending', 'interactive', 'solved', 'expired' or 'error'
+turnstile.emulator.widgets(); // [{ id, state, token }]
+```
+
+Second, the `turnstile-emulator` cookie. You can set it by visiting any page that loads the script with the `turnstile-emulator` query, or in JavaScript with `outcome()`. An empty value clears it.
+
+```
+https://staging.example.com/login?turnstile-emulator=fail
+```
+
+```js
+turnstile.emulator.outcome('fail'); // Set the cookie...
+turnstile.emulator.outcome(null);   // ...or clear it.
+```
+
+Third, the [testing site keys](#testing-keys): `VisibleBlocks` and `InvisibleBlocks` block, `ForceInteraction` forces interaction, and any key ending in `BB` is invisible.
+
+Finally, the default outcome in your configuration.
+
+```dotenv
+TURNSTILE_EMULATOR_OUTCOME=pass
+```
+
+> [!TIP]
+>
+> Each widget container exposes its state in the `data-turnstile-emulator-state` attribute, so your browser tests can wait for it instead of sleeping.
+
+```js
+await page.goto('/login?turnstile-emulator=pass');
+await page.waitForSelector('[data-turnstile-emulator-state="solved"]');
+await page.click('button[type="submit"]');
+```
+
+### Backend verification
+
+With the emulator enabled, `Turnstile::challenge()` verifies emulator tokens locally instead of contacting Cloudflare, and so do the middleware, the validation rule and the interstitial. These tokens are encrypted with your `APP_KEY`, can be used only once, and are valid for five minutes. They carry the `action`, `cdata` and hostname, and fail with the same error codes as Cloudflare.
+
+A test that has no browser can issue a token itself:
+
+```rust
+use laracrust_turnstile::{EmulatorOutcome, emulator};
+
+let token = emulator::issue(EmulatorOutcome::Pass, "login", "", "localhost")?;
+```
+
+> [!IMPORTANT]
+>
+> Single use is enforced with your application's default cache store. When several processes serve your application, use a store they share.
+
+`Turnstile::fake()` takes precedence over the emulator, so your existing tests keep working. The emulator takes precedence over the automatic fakes of the `testing` and disabled environments.
+
 ## Localization
 
 The package does not use Laravel's translations yet. It ships its own messages (`interstitial.title`, `interstitial.description` and `validation.invalid`) in English and Spanish, and `TurnstileConfig::locale` selects the language. `Locale` also exposes them as `interstitial_title()`, `interstitial_description()` and `invalid_message()`.
@@ -333,14 +432,20 @@ The package does not use Laravel's translations yet. It ships its own messages (
 | Failed interstitial verification | Redirect with flashed errors; JSON clients get `422` | Framework validation error handling |
 | `InterstitialController::register()` | `interstitial::routes(&mut Router, path)` | Routes are registered by the application |
 | Livewire trait and Filament form field, with their views and `notification.*` messages | Omitted | No Rust port of Livewire or Filament |
-| Browser test pages and the Vitest suite of the mock | Omitted; the mock script ships in `resources/js/turnstile-mock.js` | A Rust crate has no Node toolchain |
+| `emulator.enabled` and `emulator.outcome` options | `TurnstileConfig::emulator` and `emulator_outcome` | The configuration section is flat |
+| Unknown emulator outcome | An invalid environment variable, instead of a widget error | The outcome is an enum |
+| `isEmulatorEnabled()` throws in production | The boot fails, and `is_emulator_enabled()` returns `false` | The check cannot fail, so it never emulates in production |
+| `Emulator` service | `emulator::issue()` and `emulator::verify()` | It has no state, and the cache and the encrypter are functions |
+| Spent emulated token returns a failed challenge | `TurnstileError::InvalidChallenge` | The PHP source misspells the Cloudflare code, so it never counts as a backend error |
+| `EmulatorController::register()` | The provider registers the routes when the emulator is on | The configuration is final when providers register |
+| Browser test pages and the Vitest suite of the emulator | Omitted; the script is the same file, in `resources/js/turnstile-emulator.js` | A Rust crate has no Node toolchain |
 | Translation files and their publishing | Built-in English and Spanish table selected by `TurnstileConfig::locale` | Laravel's translations are not used yet |
 | `vendor:publish` of views and config | Override views in `resources/views/vendor/turnstile/`; configure in `with_config` | No publishing |
 | Per-call Guzzle options and HTTP/3 selection | `timeout_seconds` setting | The framework HTTP client is reqwest |
 
 ## Laravel Boost
 
-This package ships a [Laravel Boost](https://laravel.com/docs/boost) guideline at `resources/boost/guidelines/core.md` and the skills `laracrust-turnstile-verify-challenge`, `laracrust-turnstile-protect-route` and `laracrust-turnstile-interstitial` under `resources/boost/skills/`, so AI agents know how to use the package.
+This package ships a [Laravel Boost](https://laravel.com/docs/boost) guideline at `resources/boost/guidelines/core.md` and the skills `laracrust-turnstile-verify-challenge`, `laracrust-turnstile-protect-route`, `laracrust-turnstile-interstitial` and `laracrust-turnstile-emulator` under `resources/boost/skills/`, so AI agents know how to use the package.
 
 ## Security
 
