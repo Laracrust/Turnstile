@@ -85,12 +85,12 @@ async fn the_page_follows_the_locale(app: Application) {
 }
 
 #[laravel::test(app = common::create_spanish_emulated)]
-async fn the_emulator_inlines_the_mock_on_the_page(app: Application) {
+async fn the_page_loads_the_emulator(app: Application) {
     app.get("/turnstile/interstitial")
         .await
         .assert_ok()
-        .assert_see("Mock Cloudflare Turnstile api.js")
-        .assert_dont_see("<script src=");
+        .assert_see("src=\"http://localhost/turnstile-emulator/api.js\"")
+        .assert_dont_see("challenges.cloudflare.com");
 }
 
 #[laravel::test(app = common::create_disabled)]
